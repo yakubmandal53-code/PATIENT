@@ -5,8 +5,6 @@ workflows:
     max_build_duration: 30
     environment:
       java: 17
-      android_signing:
-        - patient_v51_test
     scripts:
       - name: Prepare Android SDK 35
         script: |
@@ -19,6 +17,17 @@ workflows:
           sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK location is missing}}"
           export ANDROID_PLATFORM_JAR="$sdk_root/platforms/android-35/android.jar"
           export ANDROID_BUILD_TOOLS="$sdk_root/build-tools/35.0.0"
+          signing_dir=$(mktemp -d)
+          trap 'rm -rf -- "$signing_dir"' EXIT
+          export CM_KEYSTORE_PATH="$signing_dir/patient-test.p12"
+          export CM_KEY_ALIAS=patient-v51-ci-test
+          export CM_KEYSTORE_PASSWORD
+          CM_KEYSTORE_PASSWORD=$(openssl rand -hex 24)
+          export CM_KEY_PASSWORD="$CM_KEYSTORE_PASSWORD"
+          keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore "$CM_KEYSTORE_PATH" -alias "$CM_KEY_ALIAS" \
+            -storepass:env CM_KEYSTORE_PASSWORD -keyalg RSA -keysize 2048 \
+            -validity 365 -dname "CN=Hasan Polyclinic Patient CI Test"
           bash android/build.sh
     artifacts:
       - android/build/HASAN_POLYCLINIC_PATIENT_V51_TEST.apk
